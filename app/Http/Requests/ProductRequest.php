@@ -20,8 +20,33 @@ class ProductRequest extends FormRequest
     {
         $productNature = $this->input('product_nature');
         $oilSubType = $this->input('oil_sub_type');
+        $feedSubType = $this->input('feed_sub_type');
 
-        if ($productNature === 'general') {
+        if ($feedSubType === 'loose' || $productNature === 'feed_loose') {
+            // Loose Feed (Sold by KG / grams via bi-directional calculator at POS)
+            $productType = 'loose';
+            $isLoose = true;
+            $liters = null;
+            $packSize = 1.0;
+            if (! $this->filled('unit')) {
+                $this->merge(['unit' => 'KG']);
+            }
+        } elseif ($feedSubType === 'sack' || $feedSubType === 'bag' || $productNature === 'feed_sack') {
+            // Bulk Sealed Bag / Sack (Warehouse decanting source)
+            $productType = 'sack';
+            $isLoose = false;
+            $liters = null;
+            $packSize = $this->filled('pack_size') ? (float) $this->input('pack_size') : 50.0;
+            if (! $this->filled('unit')) {
+                $this->merge(['unit' => 'BAG']);
+            }
+        } elseif ($feedSubType === 'packaged' || $productNature === 'feed_packaged') {
+            // Packaged item or pet accessory
+            $productType = 'standard';
+            $isLoose = false;
+            $liters = null;
+            $packSize = $this->input('pack_size');
+        } elseif ($productNature === 'general') {
             // General retail product or spare part / filter (no oil or loose properties)
             $productType = 'standard';
             $isLoose = false;
@@ -111,7 +136,7 @@ class ProductRequest extends FormRequest
 
             'unit' => ['nullable', 'string', 'max:20'],
 
-            'product_type' => ['nullable', 'string', Rule::in(['standard', 'loose', 'drum', 'packaged'])],
+            'product_type' => ['nullable', 'string', Rule::in(['standard', 'loose', 'drum', 'packaged', 'sack', 'bag'])],
 
             'is_loose' => ['nullable', 'boolean'],
 

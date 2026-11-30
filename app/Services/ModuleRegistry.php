@@ -9,6 +9,7 @@ class ModuleRegistry
 {
     public const TYPE_RETAIL = 'retail';
     public const TYPE_LUBE = 'lube';
+    public const TYPE_FEED = 'feed';
 
     /**
      * Canonical business types supported by DENFIN ERP.
@@ -26,6 +27,11 @@ class ModuleRegistry
                 'description' => 'Specialized auto lube & pit stop station: Includes all retail features plus Pit POS, Vehicle History, Oil Due Reminders, Technicians & Drum Decanting.',
                 'badge' => 'warning',
             ],
+            self::TYPE_FEED => [
+                'name' => 'Pets & Feeds Shop',
+                'description' => 'Feeds, grain & pet accessories store: Features specialized Feeds POS with Bi-Directional Weight/Rupees Calculator, Bag Decanting (Sacks to Loose Feed), and batch management.',
+                'badge' => 'success',
+            ],
         ];
     }
 
@@ -41,6 +47,10 @@ class ModuleRegistry
         $lower = strtolower(trim($type));
         if (str_contains($lower, 'lube') || str_contains($lower, 'oil')) {
             return self::TYPE_LUBE;
+        }
+
+        if (str_contains($lower, 'feed') || str_contains($lower, 'pet') || str_contains($lower, 'grain') || str_contains($lower, 'wanda')) {
+            return self::TYPE_FEED;
         }
 
         return self::TYPE_RETAIL;
@@ -68,6 +78,10 @@ class ModuleRegistry
 
         if ($normalized === self::TYPE_LUBE) {
             $commonModules[] = 'lube';
+        }
+
+        if ($normalized === self::TYPE_FEED) {
+            $commonModules[] = 'feed';
         }
 
         return $commonModules;
@@ -170,6 +184,12 @@ class ModuleRegistry
                 'badge' => 'warning',
                 'description' => 'Pit counter POS, vehicle history, oil due reminders & technicians',
             ],
+            'feed' => [
+                'title' => 'Pets & Feed',
+                'icon' => 'basket2',
+                'badge' => 'success',
+                'description' => 'Specialized Feeds POS counter, bi-directional weight/cash calculator, and sack decanting',
+            ],
             'products' => [
                 'title' => 'Product Catalog',
                 'icon' => 'box-seam',
@@ -202,6 +222,7 @@ class ModuleRegistry
             'users',
             'roles',
             'lube',
+            'feed',
         ];
 
         $grouped = Permission::whereIn('module', $allowedModules)

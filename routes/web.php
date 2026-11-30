@@ -30,6 +30,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     require __DIR__ . '/finance.php';
     require __DIR__ . '/hr.php';
     require __DIR__ . '/lube.php';
+    require __DIR__ . '/feed.php';
 
     // Reports Module Hub (Launchpad)
     Route::get('/reports', \App\Http\Controllers\ReportsHubController::class)->name('reports.index')->middleware(['module:reports', 'permission:reports.sales,reports.stock_movement,reports.expiry,accounts.reports']);

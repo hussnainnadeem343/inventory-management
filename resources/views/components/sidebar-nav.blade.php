@@ -258,6 +258,51 @@
         </div>
     @endif
 
+    {{-- GROUP: PETS & FEEDS (Visible when active shop supports Feed) --}}
+    @php
+        $hasFeedModule = ! $user->isSuperAdmin() && ($shop ? $shop->isModuleAvailable('feed') : false);
+        $isFeedActive = request()->routeIs('feed.*');
+        $canFeedPos = $user->hasPermission('feed.pos');
+        $canFeedDecanting = $user->hasPermission('feed.decanting');
+        $canFeedHub = $user->hasPermission('feed.hub');
+        $hasFeedGroup = $hasFeedModule && ($canFeedPos || $canFeedDecanting || $canFeedHub || $user->isBusinessOwner() || $user->isShopAdmin());
+    @endphp
+    @if($hasFeedGroup)
+        <div class="nav-group-item">
+            <button class="nav-group-btn {{ $isFeedActive ? 'has-active' : '' }}" 
+                    type="button" 
+                    data-bs-toggle="collapse" 
+                    data-bs-target="#{{ $prefix }}_feed" 
+                    aria-expanded="{{ $isFeedActive ? 'true' : 'false' }}"
+                    title="Pets & Feed">
+                <span class="d-flex align-items-center gap-2">
+                    <i class="bi bi-basket2 nav-icon text-success"></i>
+                    <span class="nav-text">Pets &amp; Feed</span>
+                </span>
+                <i class="bi bi-chevron-right nav-group-chevron"></i>
+            </button>
+            <div class="collapse {{ $isFeedActive ? 'show' : '' }}" id="{{ $prefix }}_feed">
+                <div class="nav-submenu">
+                    @if($canFeedPos || $user->isBusinessOwner() || $user->isShopAdmin())
+                        <a class="{{ request()->routeIs('feed.pos') ? 'active' : '' }}" href="{{ route('feed.pos') }}">
+                            <i class="bi bi-cart-check"></i><span>Feeds POS Counter</span>
+                        </a>
+                    @endif
+                    @if($canFeedDecanting || $user->isBusinessOwner() || $user->isShopAdmin())
+                        <a class="{{ request()->routeIs('feed.decanting.*') ? 'active' : '' }}" href="{{ route('feed.decanting.index') }}">
+                            <i class="bi bi-box-arrow-down"></i><span>Bag Decanting (Open Bag)</span>
+                        </a>
+                    @endif
+                    @if($canFeedHub || $user->isBusinessOwner() || $user->isShopAdmin())
+                        <a class="{{ request()->routeIs('feed.hub') ? 'active' : '' }}" href="{{ route('feed.hub') }}">
+                            <i class="bi bi-grid"></i><span>Feeds Desk Hub</span>
+                        </a>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- GROUP 3: PURCHASE & PROCUREMENT --}}
     @if($hasPurchaseGroup)
         <div class="nav-group-item">

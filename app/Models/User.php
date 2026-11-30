@@ -88,7 +88,7 @@ class User extends Authenticatable
     public function canAccessModule(string $module): bool
     {
         if ($this->isSuperAdmin()) {
-            return in_array($module, ['management', 'users', 'roles', 'branches', 'shops'], true);
+            return true;
         }
 
         if (! $this->shop) {

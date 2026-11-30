@@ -35,6 +35,9 @@
                             <option value="Lube (Oil Changing) Station" @selected($currentCanonical === \App\Services\ModuleRegistry::TYPE_LUBE)>
                                 Lube (Oil Changing) Station (Includes Retail + Auto Lube Pit Stop, Vehicle Records, Oil Reminders)
                             </option>
+                            <option value="Pets & Feeds Shop" @selected($currentCanonical === \App\Services\ModuleRegistry::TYPE_FEED)>
+                                Pets &amp; Feeds Shop (Dedicated Feeds Counter POS, Bi-Directional Calculator, Bag Decanting &amp; Accessories)
+                            </option>
                         </select>
                         <small class="text-muted d-block mt-1">
                             Defines which modules are available for this business and its staff roles.

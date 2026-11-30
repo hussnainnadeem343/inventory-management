@@ -7,7 +7,11 @@
         <div class="card p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">{{ $product->exists ? 'Edit Product Details' : 'Register New Product in Catalog' }}</h2>
-                @if($isLubeBusiness)
+                @if($isFeedBusiness ?? false)
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5" id="businessTypeBadge">
+                        <i class="bi bi-basket2 me-1"></i> Pets &amp; Feeds Shop
+                    </span>
+                @elseif($isLubeBusiness)
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1" id="businessTypeBadge">
                         <i class="bi bi-droplet-half me-1"></i> Auto Lube Business
                     </span>
@@ -55,7 +59,7 @@
                             <label class="form-label">Shop / Branch <span class="text-danger">*</span></label>
                             <select class="form-select @error('shop_id') is-invalid @enderror" name="shop_id" id="shopSelect" required>
                                 @foreach($shops as $shop)
-                                    <option value="{{ $shop->id }}" data-is-lube="{{ $shop->isLube() ? '1' : '0' }}" @selected(old('shop_id', $product->shop_id ?? $currentShop?->id) == $shop->id)>
+                                    <option value="{{ $shop->id }}" data-is-lube="{{ $shop->isLube() ? '1' : '0' }}" data-is-feed="{{ $shop->isFeed() ? '1' : '0' }}" @selected(old('shop_id', $product->shop_id ?? $currentShop?->id) == $shop->id)>
                                         {{ $shop->name }} ({{ $shop->code }}) &mdash; {{ $shop->business_type ?: 'Retail & General Business' }}
                                     </option>
                                 @endforeach
@@ -107,6 +111,90 @@
                             @endforeach
                         </select>
                         @error('category_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+
+                    {{-- PETS & FEEDS SHOP SPECIFIC CLASSIFICATION --}}
+                    @php
+                        $feedClassification = 'packaged';
+                        if ($product->is_loose || $product->product_type === 'loose' || old('feed_sub_type') === 'loose') {
+                            $feedClassification = 'loose';
+                        } elseif ($product->isBag() || in_array($product->product_type, ['sack', 'bag']) || in_array(strtoupper($product->unit ?? ''), ['BAG', 'SACK', 'BORI']) || old('feed_sub_type') === 'sack') {
+                            $feedClassification = 'sack';
+                        }
+                    @endphp
+
+                    <div class="col-12" id="feedSectionWrapper" style="{{ ($isFeedBusiness ?? false) ? '' : 'display: none;' }}">
+                        <div class="p-3 border rounded-3 bg-light">
+                            <label class="form-label fw-bold mb-2 text-dark d-flex align-items-center gap-2">
+                                <i class="bi bi-basket2 text-success"></i> Feed &amp; Pet Product Classification <span class="text-danger">*</span>
+                            </label>
+                            <div class="row g-2">
+                                {{-- 1. Loose Feed --}}
+                                <div class="col-md-4">
+                                    <div class="card h-100 p-3 border feed-nature-card {{ $feedClassification === 'loose' ? 'active-feed' : '' }}" id="cardFeedLoose" style="cursor: pointer;">
+                                        <div class="form-check ps-0 mb-0">
+                                            <div class="d-flex align-items-start gap-2">
+                                                <input class="form-check-input ms-0 mt-1" type="radio" name="feed_sub_type" id="radioFeedLoose" value="loose" @checked($feedClassification === 'loose')>
+                                                <label class="form-check-label fw-semibold text-dark cursor-pointer" for="radioFeedLoose">
+                                                    <span class="d-block text-success fw-bold">
+                                                        🌾 Loose Feed (KG / Grams)
+                                                    </span>
+                                                    <small class="text-muted fw-normal d-block mt-1" style="font-size: 11.5px;">
+                                                        For open grains (Bajra, Murgi Dana, VIP Dal Dana, Wanda) sold at POS via the Bi-Directional (KG / Rs.) Reverse Calculator.
+                                                    </small>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- 2. Bulk Sealed Bag / Sack --}}
+                                <div class="col-md-4">
+                                    <div class="card h-100 p-3 border feed-nature-card {{ $feedClassification === 'sack' ? 'active-feed' : '' }}" id="cardFeedSack" style="cursor: pointer;">
+                                        <div class="form-check ps-0 mb-0">
+                                            <div class="d-flex align-items-start gap-2">
+                                                <input class="form-check-input ms-0 mt-1" type="radio" name="feed_sub_type" id="radioFeedSack" value="sack" @checked($feedClassification === 'sack')>
+                                                <label class="form-check-label fw-semibold text-dark cursor-pointer" for="radioFeedSack">
+                                                    <span class="d-block text-primary fw-bold">
+                                                        📦 Bulk Sealed Bag / Sack
+                                                    </span>
+                                                    <small class="text-muted fw-normal d-block mt-1" style="font-size: 11.5px;">
+                                                        For 50kg, 25kg, or 20kg sealed sacks stored in warehouse. Used as source for the "Open a Bag (Decanting)" workflow.
+                                                    </small>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- 3. Packaged Item / Accessory --}}
+                                <div class="col-md-4">
+                                    <div class="card h-100 p-3 border feed-nature-card {{ $feedClassification === 'packaged' ? 'active-feed' : '' }}" id="cardFeedPackaged" style="cursor: pointer;">
+                                        <div class="form-check ps-0 mb-0">
+                                            <div class="d-flex align-items-start gap-2">
+                                                <input class="form-check-input ms-0 mt-1" type="radio" name="feed_sub_type" id="radioFeedPackaged" value="packaged" @checked($feedClassification === 'packaged')>
+                                                <label class="form-check-label fw-semibold text-dark cursor-pointer" for="radioFeedPackaged">
+                                                    <span class="d-block text-dark fw-bold">
+                                                        🏷️ Packaged Item / Accessory
+                                                    </span>
+                                                    <small class="text-muted fw-normal d-block mt-1" style="font-size: 11.5px;">
+                                                        For Cages, Bowls, Drinkers, Vitamin Drops, Boxed Feeds, Toys, and pre-packaged accessories with 1-click POS billing.
+                                                    </small>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Notice Banner --}}
+                            <div class="mt-3 pt-2 border-top">
+                                <div class="alert alert-light border py-2 px-3 small mb-0 d-flex align-items-center gap-2" id="feedAlertNotice">
+                                    <i class="bi bi-info-circle-fill text-success"></i>
+                                    <span id="feedAlertText">Select how this item is stored and sold in your shop.</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- AUTO LUBE BUSINESS SPECIFIC SECTION --}}
@@ -269,6 +357,18 @@
     border-color: #f59e0b !important;
     background-color: #fffbeb !important;
 }
+.feed-nature-card {
+    transition: all 0.2s ease;
+    border: 1.5px solid #e2e8f0;
+}
+.feed-nature-card:hover {
+    border-color: #cbd5e1;
+    background-color: #f8fafc;
+}
+.feed-nature-card.active-feed {
+    border-color: #198754 !important;
+    background-color: #f0fdf4 !important;
+}
 </style>
 
 @push('scripts')
@@ -297,6 +397,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const hiddenProductType = document.getElementById('hiddenProductType');
     const hiddenIsLoose = document.getElementById('hiddenIsLoose');
+
+    // Feed Section Elements
+    const feedSectionWrapper = document.getElementById('feedSectionWrapper');
+    const radioFeedLoose = document.getElementById('radioFeedLoose');
+    const radioFeedSack = document.getElementById('radioFeedSack');
+    const radioFeedPackaged = document.getElementById('radioFeedPackaged');
+    const cardFeedLoose = document.getElementById('cardFeedLoose');
+    const cardFeedSack = document.getElementById('cardFeedSack');
+    const cardFeedPackaged = document.getElementById('cardFeedPackaged');
+    const feedAlertText = document.getElementById('feedAlertText');
 
     // Helper to select an option by code or fallback
     function setUnitValue(code, fallbackCode) {
@@ -427,17 +537,75 @@ document.addEventListener('DOMContentLoaded', function () {
         oilSubTypeSelect.addEventListener('change', syncOilSubtypeUI);
     }
 
+    // --- Feed Classification Logic ---
+    function syncFeedClassificationUI() {
+        if (!feedSectionWrapper || feedSectionWrapper.style.display === 'none') return;
+        if (!radioFeedLoose) return;
+
+        if (cardFeedLoose) cardFeedLoose.classList.remove('active-feed');
+        if (cardFeedSack) cardFeedSack.classList.remove('active-feed');
+        if (cardFeedPackaged) cardFeedPackaged.classList.remove('active-feed');
+
+        if (radioFeedLoose.checked) {
+            if (cardFeedLoose) cardFeedLoose.classList.add('active-feed');
+            if (feedAlertText) feedAlertText.textContent = '🌾 Loose feeds are sold at the counter by exact weight in KG / grams or cash amount ("100 Rs. ka bajra") using the bi-directional reverse calculator.';
+            if (hiddenProductType) hiddenProductType.value = 'loose';
+            if (hiddenIsLoose) hiddenIsLoose.value = '1';
+            setUnitValue('KG', 'KG');
+            if (generalPackSizeCol) generalPackSizeCol.style.display = 'none';
+        } else if (radioFeedSack.checked) {
+            if (cardFeedSack) cardFeedSack.classList.add('active-feed');
+            if (feedAlertText) feedAlertText.textContent = '📦 Bulk sacks are stored sealed in the warehouse and decanted into loose open containers via the "Open a Bag" workflow.';
+            if (hiddenProductType) hiddenProductType.value = 'sack';
+            if (hiddenIsLoose) hiddenIsLoose.value = '0';
+            setUnitValue('BAG', 'BAG');
+            if (generalPackSizeCol) {
+                generalPackSizeCol.style.display = 'block';
+                const label = generalPackSizeCol.querySelector('label');
+                if (label) label.textContent = 'Net Weight per Sack (KG)';
+                if (generalPackSizeInput && (!generalPackSizeInput.value || parseFloat(generalPackSizeInput.value) <= 0)) {
+                    generalPackSizeInput.value = '50';
+                }
+            }
+        } else {
+            if (cardFeedPackaged) cardFeedPackaged.classList.add('active-feed');
+            if (feedAlertText) feedAlertText.textContent = '🏷️ Packaged accessories and pre-packed items are sold directly by unit count with 1-click POS addition.';
+            if (hiddenProductType) hiddenProductType.value = 'standard';
+            if (hiddenIsLoose) hiddenIsLoose.value = '0';
+            if (generalPackSizeCol) {
+                generalPackSizeCol.style.display = 'block';
+                const label = generalPackSizeCol.querySelector('label');
+                if (label) label.textContent = 'Pack Size (Optional)';
+            }
+        }
+    }
+
+    if (cardFeedLoose) cardFeedLoose.addEventListener('click', function () { if (radioFeedLoose) { radioFeedLoose.checked = true; syncFeedClassificationUI(); } });
+    if (cardFeedSack) cardFeedSack.addEventListener('click', function () { if (radioFeedSack) { radioFeedSack.checked = true; syncFeedClassificationUI(); } });
+    if (cardFeedPackaged) cardFeedPackaged.addEventListener('click', function () { if (radioFeedPackaged) { radioFeedPackaged.checked = true; syncFeedClassificationUI(); } });
+
+    if (radioFeedLoose) radioFeedLoose.addEventListener('change', syncFeedClassificationUI);
+    if (radioFeedSack) radioFeedSack.addEventListener('change', syncFeedClassificationUI);
+    if (radioFeedPackaged) radioFeedPackaged.addEventListener('change', syncFeedClassificationUI);
+
     // Dynamic Shop switcher for Super Admin
     if (shopSelect) {
         shopSelect.addEventListener('change', function () {
             const selectedOpt = shopSelect.options[shopSelect.selectedIndex];
             const isLubeShop = selectedOpt.getAttribute('data-is-lube') === '1';
+            const isFeedShop = selectedOpt.getAttribute('data-is-feed') === '1';
 
             if (lubeSectionWrapper) {
                 lubeSectionWrapper.style.display = isLubeShop ? 'block' : 'none';
             }
+            if (feedSectionWrapper) {
+                feedSectionWrapper.style.display = isFeedShop ? 'block' : 'none';
+            }
             if (businessTypeBadge) {
-                if (isLubeShop) {
+                if (isFeedShop) {
+                    businessTypeBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5';
+                    businessTypeBadge.innerHTML = '<i class="bi bi-basket2 me-1"></i> Pets &amp; Feeds Shop';
+                } else if (isLubeShop) {
                     businessTypeBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1';
                     businessTypeBadge.innerHTML = '<i class="bi bi-droplet-half me-1"></i> Auto Lube Business';
                 } else {
@@ -446,10 +614,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             syncNatureUI();
+            syncFeedClassificationUI();
         });
     }
 
     syncNatureUI();
+    syncFeedClassificationUI();
 });
 </script>
 @endpush

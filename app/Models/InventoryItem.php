@@ -49,10 +49,10 @@ class InventoryItem extends Model
     {
         return [
             'expiry_date' => 'date',
-            'initial_quantity' => 'decimal:2',
-            'quantity' => 'decimal:2',
-            'sold_quantity' => 'decimal:2',
-            'alert_quantity' => 'decimal:2',
+            'initial_quantity' => 'decimal:3',
+            'quantity' => 'decimal:3',
+            'sold_quantity' => 'decimal:3',
+            'alert_quantity' => 'decimal:3',
             'pack_size' => 'decimal:3',
             'liters' => 'decimal:2',
             'is_loose' => 'boolean',
@@ -129,10 +129,30 @@ class InventoryItem extends Model
         return $this->product_type === 'drum' || str_contains(strtoupper($this->unit ?? ''), 'DRUM');
     }
 
+    public function isBag(): bool
+    {
+        return in_array($this->product_type, ['bag', 'sack'], true)
+            || in_array(strtoupper($this->unit ?? ''), ['BAG', 'SACK', 'BORI', 'BAGS', 'SACKS'], true)
+            || str_contains(strtolower($this->item_name), 'sack')
+            || str_contains(strtolower($this->item_name), 'bag')
+            || str_contains(strtolower($this->item_name), 'bori');
+    }
+
     public function scopeLoose(Builder $query): Builder
     {
         return $query->where(function ($q) {
             $q->where('is_loose', true)->orWhere('product_type', 'loose');
+        });
+    }
+
+    public function scopeBag(Builder $query): Builder
+    {
+        return $query->where(function ($q) {
+            $q->whereIn('product_type', ['bag', 'sack'])
+              ->orWhereIn('unit', ['BAG', 'SACK', 'BORI', 'bag', 'sack', 'bori', 'BAGS', 'SACKS'])
+              ->orWhere('item_name', 'like', '%bag%')
+              ->orWhere('item_name', 'like', '%sack%')
+              ->orWhere('item_name', 'like', '%bori%');
         });
     }
 

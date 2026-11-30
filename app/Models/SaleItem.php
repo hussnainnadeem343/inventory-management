@@ -25,7 +25,7 @@ class SaleItem extends Model
     protected function casts(): array
     {
         return [
-            'quantity' => 'decimal:2',
+            'quantity' => 'decimal:3',
             'unit_cost' => 'decimal:2',
             'unit_price' => 'decimal:2',
             'discount' => 'decimal:2',

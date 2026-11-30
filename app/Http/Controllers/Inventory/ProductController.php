@@ -263,6 +263,7 @@ class ProductController extends Controller
 
         $currentShop = $user->shop ?? ($shopId ? Shop::find($shopId) : null);
         $isLubeBusiness = $currentShop ? $currentShop->isLube() : false;
+        $isFeedBusiness = $currentShop ? $currentShop->isFeed() : false;
 
         $targetIds = $user->isSuperAdmin()
             ? ($shopId ? (Shop::find($shopId)?->getAllBranchIds() ?? [$shopId]) : null)
@@ -290,6 +291,7 @@ class ProductController extends Controller
                 (object)['code' => 'LTR', 'name' => 'Litre'],
                 (object)['code' => 'DRUM', 'name' => 'Drum'],
                 (object)['code' => 'KG', 'name' => 'Kilogram'],
+                (object)['code' => 'BAG', 'name' => 'Bag / Sack'],
             ]);
         }
 
@@ -300,6 +302,7 @@ class ProductController extends Controller
             'shops' => $shops,
             'units' => $units,
             'isLubeBusiness' => $isLubeBusiness,
+            'isFeedBusiness' => $isFeedBusiness,
             'currentShop' => $currentShop,
         ]);
     }

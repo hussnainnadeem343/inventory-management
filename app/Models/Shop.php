@@ -150,6 +150,11 @@ class Shop extends Model
         return \App\Services\ModuleRegistry::normalizeBusinessType($this->business_type) === \App\Services\ModuleRegistry::TYPE_LUBE;
     }
 
+    public function isFeed(): bool
+    {
+        return \App\Services\ModuleRegistry::normalizeBusinessType($this->business_type) === \App\Services\ModuleRegistry::TYPE_FEED;
+    }
+
     public function isModuleAvailable(string $module): bool
     {
         return \App\Services\ModuleRegistry::isModuleAvailable($module, $this->business_type);
