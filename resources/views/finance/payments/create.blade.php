@@ -38,6 +38,19 @@
                             @error('supplier_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </div>
 
+                        <div class="col-md-6" id="customerBox" style="display: none;">
+                            <label class="form-label fw-semibold">Select Credit Customer</label>
+                            <select class="form-select searchable-select" name="customer_id">
+                                <option value="">Select Customer (Optional)</option>
+                                @foreach($customers as $cust)
+                                    <option value="{{ $cust->id }}" @selected(old('customer_id') == $cust->id)>
+                                        {{ $cust->name }} (Due: Rs. {{ number_format($cust->current_balance, 2) }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('customer_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        </div>
+
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <label class="form-label fw-semibold mb-0">Paid Through Account <span class="text-danger">*</span></label>
@@ -104,14 +117,13 @@
 
 @push('scripts')
 <script>
-    document.getElementById('voucherType').addEventListener('change', function() {
-        const box = document.getElementById('supplierBox');
-        if (this.value === 'supplier_payment') {
-            box.style.display = 'block';
-        } else {
-            box.style.display = 'none';
-        }
-    });
+    function syncVoucherPartyBoxes() {
+        const type = document.getElementById('voucherType').value;
+        document.getElementById('supplierBox').style.display = type === 'supplier_payment' ? 'block' : 'none';
+        document.getElementById('customerBox').style.display = type === 'customer_receipt' ? 'block' : 'none';
+    }
+    document.getElementById('voucherType').addEventListener('change', syncVoucherPartyBoxes);
+    syncVoucherPartyBoxes();
 </script>
 @endpush
 @endsection

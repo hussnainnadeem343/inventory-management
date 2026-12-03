@@ -2,7 +2,9 @@
 
 namespace App\Models\Finance;
 
+use App\Models\Customer;
 use App\Models\Purchase\Supplier;
+use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +23,8 @@ class Payment extends Model
         'shop_id',
         'type',
         'supplier_id',
+        'customer_id',
+        'sale_id',
         'payment_account_id',
         'voucher_no',
         'payment_date',
@@ -54,6 +58,16 @@ class Payment extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
     }
 
     public function paymentAccount(): BelongsTo

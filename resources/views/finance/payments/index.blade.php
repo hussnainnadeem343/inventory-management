@@ -64,6 +64,10 @@
                                 <a href="{{ route('purchases.suppliers.show', $pay->supplier) }}" class="fw-semibold text-decoration-none">
                                     {{ $pay->supplier->name }}
                                 </a>
+                            @elseif($pay->customer)
+                                <a href="{{ route('sales.customers.show', $pay->customer) }}" class="fw-semibold text-decoration-none">
+                                    {{ $pay->customer->name }}
+                                </a>
                             @else
                                 <span class="text-muted">General</span>
                             @endif

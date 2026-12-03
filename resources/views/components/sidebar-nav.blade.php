@@ -118,6 +118,14 @@
                             <i class="bi bi-receipt"></i><span>Sales Invoices</span>
                         </a>
                     @endif
+                    @if($canPos || $canInvoices)
+                        <a class="{{ request()->routeIs('sales.customers.*') ? 'active' : '' }}" href="{{ route('sales.customers.index') }}">
+                            <i class="bi bi-people"></i><span>Customer Credit</span>
+                        </a>
+                        <a class="{{ request()->routeIs('sales.returns.*') ? 'active' : '' }}" href="{{ route('sales.returns.index') }}">
+                            <i class="bi bi-arrow-return-left"></i><span>Sales Returns</span>
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -141,9 +149,14 @@
             <div class="collapse {{ $isInventoryActive ? 'show' : '' }}" id="{{ $prefix }}_inventory">
                 <div class="nav-submenu">
                     @if($canProducts)
-                        <a class="{{ request()->routeIs('products.*') ? 'active' : '' }}" href="{{ route('products.index') }}">
+                        <a class="{{ request()->routeIs('products.index', 'products.create', 'products.edit') ? 'active' : '' }}" href="{{ route('products.index') }}">
                             <i class="bi bi-box-seam"></i><span>Products</span>
                         </a>
+                        @if($user->hasPermission('products.import'))
+                            <a class="{{ request()->routeIs('products.import.*') ? 'active' : '' }}" href="{{ route('products.import.create') }}">
+                                <i class="bi bi-file-earmark-spreadsheet"></i><span>Import Bulk Product</span>
+                            </a>
+                        @endif
                     @endif
                     @if($canStock)
                         <a class="{{ request()->routeIs('stock.*') || request()->routeIs('inventory.*') ? 'active' : '' }}" href="{{ route('stock.index') }}">

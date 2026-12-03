@@ -35,6 +35,22 @@
             'bg' => '#eff6ff',
             'can' => $user->isSuperAdmin() || $user->isShopAdmin() || $user->hasPermission('sales.view_invoices'),
         ],
+        [
+            'title' => 'Customer Credit & Receivables',
+            'route' => route('sales.customers.index'),
+            'icon' => 'bi-journal-text',
+            'color' => '#d97706',
+            'bg' => '#fffbeb',
+            'can' => $user->isSuperAdmin() || $user->isShopAdmin() || $user->hasAnyPermission('pos.access', 'sales.view_invoices'),
+        ],
+        [
+            'title' => 'Sales Returns & Refunds',
+            'route' => route('sales.returns.index'),
+            'icon' => 'bi-arrow-return-left',
+            'color' => '#dc2626',
+            'bg' => '#fef2f2',
+            'can' => $user->isSuperAdmin() || $user->isShopAdmin() || $user->hasAnyPermission('pos.access', 'sales.view_invoices'),
+        ],
     ];
 @endphp
 

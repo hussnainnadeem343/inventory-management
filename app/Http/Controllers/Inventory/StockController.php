@@ -517,7 +517,27 @@ class StockController extends Controller
 
     public function export(Request $request): BinaryFileResponse
     {
-        return Excel::download(new InventoryExport($request->all(), $request->user()->isSuperAdmin()), 'stock-' . now()->format('Y-m-d-His') . '.xlsx');
+        $user = $request->user();
+        $shopIds = null;
+        $isLube = false;
+
+        if ($user->isSuperAdmin()) {
+            if ($request->filled('shop_id')) {
+                $targetShop = Shop::find($request->query('shop_id'));
+                $shopIds = $targetShop ? $targetShop->getAllBranchIds() : [(int) $request->query('shop_id')];
+                $isLube = $targetShop ? $targetShop->isLube() : false;
+            }
+        } else {
+            $shopIds = $user->shop ? $user->shop->getAllBranchIds() : [$user->shop_id];
+            $isLube = $user->shop ? $user->shop->isLube() : false;
+        }
+
+        $includePrices = $user->isSuperAdmin() || $user->isShopAdmin() || $user->hasPermission('stock.export');
+
+        return Excel::download(
+            new InventoryExport($request->all(), $includePrices, $shopIds, $isLube),
+            'stock-' . now()->format('Y-m-d-His') . '.xlsx'
+        );
     }
 
     private function authorizeProductShop($user, InventoryItem $product): void

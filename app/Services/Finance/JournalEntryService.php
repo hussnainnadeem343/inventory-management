@@ -9,6 +9,7 @@ use App\Models\Finance\JournalEntryItem;
 use App\Models\Finance\Payment;
 use App\Models\Purchase\GoodsReceivedNote;
 use App\Models\Sale;
+use App\Models\SaleReturn;
 use Exception;
 use Illuminate\Support\Facades\DB;
 
@@ -95,41 +96,175 @@ class JournalEntryService
         });
     }
 
+    protected function resolveAccount(?int $shopId, string $code): ?Account
+    {
+        return Account::where('shop_id', $shopId)->where('code', $code)->first()
+            ?? Account::whereNull('shop_id')->where('code', $code)->first()
+            ?? Account::where('code', $code)->first();
+    }
+
     /**
      * Auto journal entry on POS / Invoice Sale:
-     * Dr. Cash in Hand / AR
-     * Cr. Sales Revenue
+     * Dr. Cash in Hand (1001) / Bank (1002) for collected portion
+     * Dr. Accounts Receivable (1100) for credit due portion
+     * Cr. Sales Revenue (4001)
      */
     public function recordSaleEntry(Sale $sale): ?JournalEntry
     {
         $shopId = $sale->shop_id;
-        $cashAcc = Account::where('shop_id', $shopId)->where('code', '1001')->first()
-            ?? Account::whereNull('shop_id')->where('code', '1001')->first()
-            ?? Account::where('code', '1001')->first();
-        $salesAcc = Account::where('shop_id', $shopId)->where('code', '4001')->first()
-            ?? Account::whereNull('shop_id')->where('code', '4001')->first()
-            ?? Account::where('code', '4001')->first();
+        $cashAcc = $this->resolveAccount($shopId, '1001');
+        $bankAcc = $this->resolveAccount($shopId, '1002') ?? $cashAcc;
+        $arAcc = $this->resolveAccount($shopId, '1100');
+        $salesAcc = $this->resolveAccount($shopId, '4001');
 
-        if (!$cashAcc || !$salesAcc) {
+        if (!$salesAcc || (!$cashAcc && !$arAcc)) {
             return null; // System accounts not configured yet
         }
 
-        $amount = (float) $sale->total_amount;
-        if ($amount <= 0) {
+        $totalAmount = round((float) $sale->total_amount, 2);
+        if ($totalAmount <= 0) {
             return null;
         }
+
+        $dueAmount = min($totalAmount, max(0.0, round((float) ($sale->due_amount ?? 0), 2)));
+        $collectedAmount = round($totalAmount - $dueAmount, 2);
+
+        $lines = [];
+
+        if ($collectedAmount > 0) {
+            $isDigital = in_array(strtolower((string) $sale->payment_method), ['card', 'bank', 'bank_transfer'], true);
+            $collectionAcc = ($isDigital ? $bankAcc : $cashAcc) ?? $cashAcc ?? $bankAcc;
+
+            if (!$collectionAcc) {
+                return null;
+            }
+
+            $lines[] = [
+                'account_id' => $collectionAcc->id,
+                'debit' => $collectedAmount,
+                'credit' => 0,
+                'narration' => $isDigital ? 'Card/Bank payment received from customer' : 'Cash received from customer',
+            ];
+        }
+
+        if ($dueAmount > 0) {
+            $receivableAcc = $arAcc ?? $cashAcc;
+            if (!$receivableAcc) {
+                return null;
+            }
+
+            $customerLabel = $sale->customer_name ?: 'Credit Customer';
+            $lines[] = [
+                'account_id' => $receivableAcc->id,
+                'debit' => $dueAmount,
+                'credit' => 0,
+                'narration' => "Credit receivable from {$customerLabel}",
+            ];
+        }
+
+        $lines[] = [
+            'account_id' => $salesAcc->id,
+            'debit' => 0,
+            'credit' => $totalAmount,
+            'narration' => 'Sales revenue recorded' . ((float) $sale->tax_amount > 0 ? ' (incl. tax)' : ''),
+        ];
 
         return $this->recordEntry(
             $shopId,
             $sale->created_at->format('Y-m-d'),
             'sale',
             $sale->id,
-            "Auto entry for Sale Invoice #{$sale->invoice_number}",
+            "Auto entry for Sale Invoice #{$sale->invoice_no}",
+            $lines,
+            $sale->created_by
+        );
+    }
+
+    /**
+     * Auto journal entry on Customer Credit Receipt:
+     * Dr. Cash/Bank Payment Account
+     * Cr. Accounts Receivable (1100)
+     */
+    public function recordCustomerReceiptEntry(Payment $payment): ?JournalEntry
+    {
+        $shopId = $payment->shop_id;
+        $arAcc = $this->resolveAccount($shopId, '1100');
+
+        if (!$arAcc || !$payment->payment_account_id) {
+            return null;
+        }
+
+        $amount = round((float) $payment->amount, 2);
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $customerName = $payment->customer?->name ?? 'Customer';
+        $paymentAccName = $payment->paymentAccount?->name ?? 'Cash/Bank';
+
+        return $this->recordEntry(
+            $shopId,
+            $payment->payment_date->format('Y-m-d'),
+            'receipt',
+            $payment->id,
+            "Customer Receipt #{$payment->voucher_no} from {$customerName}",
             [
-                ['account_id' => $cashAcc->id, 'debit' => $amount, 'credit' => 0, 'narration' => 'Cash received from customer'],
-                ['account_id' => $salesAcc->id, 'debit' => 0, 'credit' => $amount, 'narration' => 'Sales revenue recorded'],
+                ['account_id' => $payment->payment_account_id, 'debit' => $amount, 'credit' => 0, 'narration' => "Received into {$paymentAccName}"],
+                ['account_id' => $arAcc->id, 'debit' => 0, 'credit' => $amount, 'narration' => "Receivable settled by {$customerName}"],
             ],
-            $sale->user_id
+            $payment->created_by
+        );
+    }
+
+    /**
+     * Auto journal entry on POS Customer Return / Credit Note:
+     * Dr. Sales Revenue (4001)
+     * Cr. Cash (1001) / Bank (1002) / Accounts Receivable (1100 for credit adjustment)
+     */
+    public function recordSaleReturnEntry(SaleReturn $saleReturn): ?JournalEntry
+    {
+        $shopId = $saleReturn->shop_id;
+        $salesAcc = $this->resolveAccount($shopId, '4001');
+        $cashAcc = $this->resolveAccount($shopId, '1001');
+        $bankAcc = $this->resolveAccount($shopId, '1002') ?? $cashAcc;
+        $arAcc = $this->resolveAccount($shopId, '1100');
+
+        if (! $salesAcc) {
+            return null;
+        }
+
+        $amount = round((float) $saleReturn->total_refund, 2);
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $method = strtolower((string) $saleReturn->refund_method);
+        if ($method === 'credit_adjustment') {
+            $creditAcc = $arAcc ?? $cashAcc;
+            $creditNarration = 'Customer credit balance reduced via return';
+        } elseif (in_array($method, ['card', 'bank', 'bank_transfer'], true)) {
+            $creditAcc = $bankAcc ?? $cashAcc;
+            $creditNarration = 'Refunded via Card / Bank';
+        } else {
+            $creditAcc = $cashAcc;
+            $creditNarration = 'Cash refunded to customer';
+        }
+
+        if (! $creditAcc) {
+            return null;
+        }
+
+        return $this->recordEntry(
+            $shopId,
+            $saleReturn->created_at->format('Y-m-d'),
+            'sale_return',
+            $saleReturn->id,
+            "Customer Return #{$saleReturn->return_no}",
+            [
+                ['account_id' => $salesAcc->id, 'debit' => $amount, 'credit' => 0, 'narration' => "Sales return reversal ({$saleReturn->reason})"],
+                ['account_id' => $creditAcc->id, 'debit' => 0, 'credit' => $amount, 'narration' => $creditNarration],
+            ],
+            $saleReturn->created_by
         );
     }
 

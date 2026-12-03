@@ -9,7 +9,10 @@
         <p class="text-secondary mb-0">Overview of all customer counter sales and invoices.</p>
     </div>
 
-    <div>
+    <div class="d-flex gap-2">
+        <a href="{{ route('sales.customers.index', ['due_only' => 1]) }}" class="btn btn-outline-warning">
+            <i class="bi bi-people me-1"></i>Customer Credit
+        </a>
         <a href="{{ route('pos') }}" class="btn btn-success">
             <i class="bi bi-cart3 me-1"></i>+ New POS Sale
         </a>
@@ -39,6 +42,18 @@
                 <span class="kpi-icon" style="background: #e8f7ee; color: #16a34a;"><i class="bi bi-cash-stack"></i></span>
             </div>
             <div class="small text-secondary mt-1">Sum of invoices amount</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Pending Credit Due (Filtered)</div>
+                    <div class="kpi-value text-danger">Rs. {{ number_format($totalDueAmount, 2) }}</div>
+                </div>
+                <span class="kpi-icon" style="background: #fee2e2; color: #dc2626;"><i class="bi bi-journal-text"></i></span>
+            </div>
+            <div class="small text-secondary mt-1">Unpaid customer receivables</div>
         </div>
     </div>
 </div>
@@ -75,6 +90,17 @@
         </div>
 
         <div class="col-lg-2 col-md-3">
+            <label class="form-label">Payment Status</label>
+            <select class="form-select" name="payment_status">
+                <option value="">All Statuses</option>
+                <option value="paid" @selected($paymentStatus === 'paid')>Paid</option>
+                <option value="partial" @selected($paymentStatus === 'partial')>Partial Credit</option>
+                <option value="due" @selected($paymentStatus === 'due')>Unpaid / Due</option>
+                <option value="unpaid" @selected($paymentStatus === 'unpaid')>Any Due &gt; 0</option>
+            </select>
+        </div>
+
+        <div class="col-lg-2 col-md-3">
             <label class="form-label">From Date</label>
             <input type="date" class="form-control" name="start_date" value="{{ $startDate }}">
         </div>
@@ -106,8 +132,9 @@
                     <th class="text-center">Items</th>
                     <th class="text-end">Subtotal</th>
                     <th class="text-end">Discount</th>
+                    <th class="text-end">Tax</th>
                     <th class="text-end">Net Total</th>
-                    <th class="text-center">Payment</th>
+                    <th class="text-center">Payment &amp; Status</th>
                     <th>Cashier</th>
                     <th class="text-end">Action</th>
                 </tr>
@@ -125,7 +152,12 @@
                             <td><span class="badge text-bg-light border">{{ $sale->shop->name }}</span></td>
                         @endif
                         <td>
-                            @if($sale->customer_name)
+                            @if($sale->customer)
+                                <a href="{{ route('sales.customers.show', $sale->customer) }}" class="fw-semibold text-decoration-none text-dark">{{ $sale->customer->name }}</a>
+                                @if($sale->customer_phone)
+                                    <div class="small text-muted">{{ $sale->customer_phone }}</div>
+                                @endif
+                            @elseif($sale->customer_name)
                                 <div class="fw-semibold">{{ $sale->customer_name }}</div>
                                 @if($sale->customer_phone)
                                     <small class="text-muted">{{ $sale->customer_phone }}</small>
@@ -138,6 +170,9 @@
                         <td class="text-end text-secondary small">Rs. {{ number_format($sale->subtotal, 2) }}</td>
                         <td class="text-end text-{{ $sale->discount > 0 ? 'danger' : 'secondary' }} small">
                             {{ $sale->discount > 0 ? '- Rs. ' . number_format($sale->discount, 2) : '-' }}
+                        </td>
+                        <td class="text-end text-secondary small">
+                            {{ (float) $sale->tax_amount > 0 ? '+ Rs. ' . number_format($sale->tax_amount, 2) : '-' }}
                         </td>
                         <td class="text-end fw-bold text-dark fs-6">
                             Rs. {{ number_format($sale->total_amount, 2) }}
@@ -153,14 +188,21 @@
                                 };
                             @endphp
                             <span class="badge text-bg-{{ $badgeColor }}">
-                                {{ ucfirst($sale->payment_method) }}
+                                {{ ucfirst(str_replace('_', ' ', $sale->payment_method)) }}
                             </span>
+                            @if((float) $sale->due_amount > 0)
+                                <div class="small fw-bold text-danger mt-1">
+                                    Due: Rs. {{ number_format($sale->due_amount, 2) }}
+                                </div>
+                            @elseif($sale->payment_method === 'credit')
+                                <div class="small text-success fw-semibold mt-1">Settled</div>
+                            @endif
                         </td>
                         <td class="text-secondary small">{{ $sale->creator->name ?? 'Staff' }}</td>
                         <td class="text-end">
                             <div class="d-flex justify-content-end gap-1">
                                 <a href="{{ route('sales.show', $sale) }}" class="btn btn-sm btn-outline-primary py-0" style="font-size: 11px;">
-                                    View
+                                    {{ (float) $sale->due_amount > 0 ? 'View / Collect' : 'View' }}
                                 </a>
                                 <a href="{{ route('sales.receipt', $sale) }}" target="_blank" class="btn btn-sm btn-outline-dark py-0" style="font-size: 11px;" title="Thermal Receipt">
                                     <i class="bi bi-printer"></i>
@@ -170,7 +212,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ auth()->user()->isSuperAdmin() ? 11 : 10 }}" class="text-center py-5">
+                        <td colspan="{{ auth()->user()->isSuperAdmin() ? 12 : 11 }}" class="text-center py-5">
                             <div class="empty-state py-2">
                                 <i class="bi bi-receipt text-secondary"></i>
                                 <p class="mb-0">No sales or invoices found.</p>

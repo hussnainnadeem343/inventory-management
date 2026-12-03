@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Lube;
 
 use App\Http\Controllers\Controller;
+use App\Models\CounterOpening;
+use App\Models\Customer;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
 use App\Models\Lube\LubeServicePackage;
@@ -88,7 +90,9 @@ class LubePosController extends Controller
             'truck' => 'Heavy / Truck',
         ];
 
-        return view('lube.pos', compact(
+        $counterState = CounterOpening::resolveDailyStateForUser(auth()->user());
+
+        return view('lube.pos', array_merge(compact(
             'shop',
             'shopId',
             'technicians',
@@ -98,7 +102,7 @@ class LubePosController extends Controller
             'laborServices',
             'viscosityGrades',
             'vehicleTypes'
-        ));
+        ), $counterState));
     }
 
     public function search(Request $request): JsonResponse
@@ -241,6 +245,7 @@ class LubePosController extends Controller
             'items.*.line_total' => 'required|numeric|min:0',
             'labor_amount' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
+            'tax_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'required|string|in:cash,card,bank,credit',
             'notes' => 'nullable|string|max:1000',
         ]);
@@ -302,7 +307,8 @@ class LubePosController extends Controller
             $grossSubtotal += $laborAmount;
 
             $billDiscount = max(0, (float) ($validated['discount'] ?? 0));
-            $netTotal = max(0, $grossSubtotal - $itemsDiscountTotal - $billDiscount);
+            $taxAmount = max(0, (float) ($validated['tax_amount'] ?? 0));
+            $netTotal = max(0, $grossSubtotal - $itemsDiscountTotal - $billDiscount + $taxAmount);
 
             // 4. Generate Invoice Number
             $lastSale = Sale::where('shop_id', $shop->id)->latest('id')->first();
@@ -316,20 +322,59 @@ class LubePosController extends Controller
                 $invoiceNo = 'INV-' . $nextNumber;
             }
 
+            $isCredit = $validated['payment_method'] === 'credit';
+            $paidAmount = $isCredit ? 0.0 : $netTotal;
+            $dueAmount = $isCredit ? $netTotal : 0.0;
+            $paymentStatus = $dueAmount > 0 ? 'due' : 'paid';
+
+            $customer = null;
+            if ($isCredit) {
+                $customer = Customer::where('shop_id', $shop->id)
+                    ->where(function ($q) use ($vehicle) {
+                        if ($vehicle->customer_phone) {
+                            $q->where('phone', $vehicle->customer_phone);
+                        } else {
+                            $q->whereRaw('LOWER(name) = ?', [strtolower($vehicle->customer_name)]);
+                        }
+                    })
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $customer) {
+                    $customer = Customer::create([
+                        'shop_id' => $shop->id,
+                        'name' => $vehicle->customer_name,
+                        'phone' => $vehicle->customer_phone,
+                        'opening_balance' => 0,
+                        'current_balance' => 0,
+                        'status' => 'active',
+                        'created_by' => $user->id,
+                    ]);
+                }
+
+                if ($dueAmount > 0) {
+                    $customer->increment('current_balance', $dueAmount);
+                }
+            }
+
             // 5. Create Sale
             $sale = Sale::create([
                 'shop_id' => $shop->id,
                 'invoice_no' => $invoiceNo,
+                'customer_id' => $customer?->id,
                 'customer_name' => $vehicle->customer_name,
                 'customer_phone' => $vehicle->customer_phone,
                 'total_items' => count($consumableItems) + ($laborAmount > 0 ? 1 : 0),
                 'subtotal' => $grossSubtotal,
                 'items_discount_total' => $itemsDiscountTotal,
                 'discount' => $billDiscount,
+                'tax_amount' => $taxAmount,
                 'total_amount' => $netTotal,
                 'payment_method' => $validated['payment_method'],
-                'paid_amount' => $netTotal,
+                'payment_status' => $paymentStatus,
+                'paid_amount' => $paidAmount,
                 'change_amount' => 0,
+                'due_amount' => $dueAmount,
                 'notes' => "Auto Lube Service for {$vehicle->plate_number} ({$vehicle->make} {$vehicle->model})" . (!empty($validated['notes']) ? " - " . $validated['notes'] : ''),
                 'created_by' => $user->id,
             ]);

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Exports\ProductsExport;
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\ProductRequest;
 use App\Models\Brand;
 use App\Models\Category;
@@ -11,14 +11,64 @@ use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
 use App\Models\ProductBatch;
 use App\Models\Shop;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProductController extends Controller
 {
     public function index(Request $request): View
+    {
+        $user = $request->user();
+        ['query' => $query, 'filters' => $filters, 'shopId' => $shopId, 'currentShop' => $currentShop] = $this->buildCatalogQuery($request);
+
+        $perPage = in_array((int) $request->query('per_page', 10), [10, 20, 30, 50, 100], true) ? (int) $request->query('per_page', 10) : 10;
+
+        $products = $query->latest()->paginate($perPage)->withQueryString();
+
+        $brandQuery = Brand::query();
+        $categoryQuery = Category::query();
+        if ($user->isSuperAdmin()) {
+            if ($shopId) {
+                $targetShop = Shop::find($shopId);
+                $targetIds = $targetShop ? $targetShop->getAllBranchIds() : [$shopId];
+                $brandQuery->whereIn('shop_id', $targetIds);
+                $categoryQuery->whereIn('shop_id', $targetIds);
+            }
+        } else {
+            $branchIds = $user->shop ? $user->shop->getAllBranchIds() : [$user->shop_id];
+            $brandQuery->whereIn('shop_id', $branchIds);
+            $categoryQuery->whereIn('shop_id', $branchIds);
+        }
+
+        return view('products.index', [
+            'products' => $products,
+            'filters' => $filters,
+            'perPage' => $perPage,
+            'brands' => $brandQuery->orderBy('name')->get(),
+            'categories' => $categoryQuery->orderBy('name')->get(),
+            'shops' => $user->isSuperAdmin() ? Shop::orderBy('name')->get() : collect(),
+            'isLubeBusiness' => $currentShop ? $currentShop->isLube() : false,
+        ]);
+    }
+
+    public function export(Request $request): BinaryFileResponse
+    {
+        ['query' => $query, 'currentShop' => $currentShop] = $this->buildCatalogQuery($request);
+        $isLube = $currentShop ? $currentShop->isLube() : false;
+        $prefix = $isLube ? 'products-lube-' : 'products-retail-';
+
+        return Excel::download(
+            new ProductsExport($query->latest(), $isLube),
+            $prefix . now()->format('Y-m-d-His') . '.xlsx'
+        );
+    }
+
+    private function buildCatalogQuery(Request $request): array
     {
         $user = $request->user();
         $shopId = $user->isSuperAdmin() ? $request->query('shop_id') : $user->shop_id;
@@ -32,17 +82,21 @@ class ProductController extends Controller
             'shop_id' => $shopId,
         ];
 
-        $perPage = in_array((int) $request->query('per_page', 10), [10, 20, 30, 50, 100], true) ? (int) $request->query('per_page', 10) : 10;
-
+        /** @var Builder $query */
         $query = InventoryItem::with(['brand', 'category', 'creator', 'shop'])
             ->filtered($filters);
 
+        $currentShop = null;
         if ($user->isSuperAdmin()) {
             if ($shopId) {
-                $targetShop = Shop::find($shopId);
-                $query->whereIn('shop_id', $targetShop ? $targetShop->getAllBranchIds() : [$shopId]);
+                $currentShop = Shop::find($shopId);
+                $query->whereIn('shop_id', $currentShop ? $currentShop->getAllBranchIds() : [$shopId]);
+            } else {
+                $sessionShopId = session('dashboard_shop_id');
+                $currentShop = $sessionShopId ? Shop::find($sessionShopId) : null;
             }
         } else {
+            $currentShop = $user->shop;
             $rootShopId = $user->shop ? $user->shop->getRootBusiness()->id : $user->shop_id;
             $branchIds = $user->shop ? $user->shop->getAllBranchIds() : [$user->shop_id];
 
@@ -72,31 +126,12 @@ class ProductController extends Controller
                 ->whereDate('expiry_date', '<=', now()->addDays(30));
         }
 
-        $products = $query->latest()->paginate($perPage)->withQueryString();
-
-        $brandQuery = Brand::query();
-        $categoryQuery = Category::query();
-        if ($user->isSuperAdmin()) {
-            if ($shopId) {
-                $targetShop = Shop::find($shopId);
-                $targetIds = $targetShop ? $targetShop->getAllBranchIds() : [$shopId];
-                $brandQuery->whereIn('shop_id', $targetIds);
-                $categoryQuery->whereIn('shop_id', $targetIds);
-            }
-        } else {
-            $branchIds = $user->shop ? $user->shop->getAllBranchIds() : [$user->shop_id];
-            $brandQuery->whereIn('shop_id', $branchIds);
-            $categoryQuery->whereIn('shop_id', $branchIds);
-        }
-
-        return view('products.index', [
-            'products' => $products,
+        return [
+            'query' => $query,
             'filters' => $filters,
-            'perPage' => $perPage,
-            'brands' => $brandQuery->orderBy('name')->get(),
-            'categories' => $categoryQuery->orderBy('name')->get(),
-            'shops' => $user->isSuperAdmin() ? Shop::orderBy('name')->get() : collect(),
-        ]);
+            'shopId' => $shopId,
+            'currentShop' => $currentShop,
+        ];
     }
 
     public function create(Request $request): View

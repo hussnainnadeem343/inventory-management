@@ -79,6 +79,12 @@
                         <span>{{ session('success') }}</span>
                     </div>
                 @endif
+                @if(session('warning'))
+                    <div class="alert alert-warning d-print-none d-flex align-items-center gap-2" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <span>{{ session('warning') }}</span>
+                    </div>
+                @endif
                 @if(session('error'))
                     <div class="alert alert-danger d-print-none d-flex align-items-center gap-2" role="alert">
                         <i class="bi bi-exclamation-circle-fill"></i>

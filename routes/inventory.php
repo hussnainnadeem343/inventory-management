@@ -14,11 +14,13 @@ Route::get('/inventory-hub', InventoryHubController::class)->name('inventory.hub
 
 // Products Module
 Route::middleware('permission:products.import')->group(function () {
+    Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import.create');
     Route::get('/products/template', [ProductImportController::class, 'sampleTemplate'])->name('products.template');
     Route::post('/products/import', [ProductImportController::class, 'import'])->name('products.import');
 });
 Route::middleware('permission:products.view')->group(function () {
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/export', [ProductController::class, 'export'])->name('products.export');
 });
 Route::middleware('permission:products.create')->group(function () {
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');

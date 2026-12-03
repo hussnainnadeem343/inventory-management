@@ -1441,4 +1441,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 @endpush
+
+<x-open-counter-modal :should-show="$shouldShowOpenCounterPopup ?? false" :shop-id="$shopId ?? null" />
 @endsection

@@ -50,11 +50,26 @@
             cursor: pointer;
             border-radius: 4px;
         }
+        .btn-success {
+            background: #16a34a;
+            text-decoration: none;
+            display: inline-block;
+            margin-left: 6px;
+        }
         .btn-secondary {
             background: #6c757d;
             text-decoration: none;
             display: inline-block;
             margin-left: 6px;
+        }
+        .success-note {
+            background: #dcfce7;
+            color: #166534;
+            padding: 6px 8px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            font-weight: bold;
         }
         @media print {
             .no-print-bar { display: none !important; }
@@ -64,8 +79,12 @@
 </head>
 <body>
     <div class="no-print-bar">
+        @if(session('success'))
+            <div class="success-note">{{ session('success') }}</div>
+        @endif
         <button class="btn" onclick="window.print()">🖨️ Print Receipt</button>
-        <a href="{{ route('sales.show', $sale) }}" class="btn btn-secondary">Close</a>
+        <a href="{{ route('pos') }}" class="btn btn-success">New Sale (POS)</a>
+        <a href="{{ route('sales.show', $sale) }}" class="btn btn-secondary">View Invoice</a>
     </div>
 
     <div class="text-center">
@@ -136,14 +155,26 @@
                 <td class="text-end">- Rs. {{ number_format($sale->discount, 2) }}</td>
             </tr>
         @endif
+        @if((float) $sale->tax_amount > 0)
+            <tr>
+                <td>Tax{{ (float) ($sale->tax_percentage ?? 0) > 0 ? ' (' . (float) $sale->tax_percentage . '%)' : '' }}:</td>
+                <td class="text-end">+ Rs. {{ number_format($sale->tax_amount, 2) }}</td>
+            </tr>
+        @endif
         <tr class="fw-bold" style="font-size: 14px;">
             <td class="py-1">NET TOTAL:</td>
             <td class="text-end py-1">Rs. {{ number_format($sale->total_amount, 2) }}</td>
         </tr>
         <tr>
-            <td>Paid ({{ ucfirst($sale->payment_method) }}):</td>
+            <td>Paid ({{ ucfirst(str_replace('_', ' ', $sale->payment_method)) }}):</td>
             <td class="text-end">Rs. {{ number_format($sale->paid_amount, 2) }}</td>
         </tr>
+        @if((float) $sale->due_amount > 0)
+            <tr class="fw-bold" style="font-size: 13px;">
+                <td>BALANCE DUE:</td>
+                <td class="text-end">Rs. {{ number_format($sale->due_amount, 2) }}</td>
+            </tr>
+        @endif
         @if($sale->change_amount > 0)
             <tr>
                 <td>Change:</td>

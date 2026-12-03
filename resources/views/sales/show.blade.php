@@ -40,7 +40,17 @@
                     </div>
                 </div>
                 <div class="col-sm-5 text-sm-end mt-2 mt-sm-0">
-                    <div class="badge bg-primary fs-6 mb-1">PAID INVOICE</div>
+                    @php
+                        $dueAmt = (float) $sale->due_amount;
+                        $paidAmt = (float) $sale->paid_amount;
+                    @endphp
+                    @if($dueAmt > 0 && $paidAmt > 0)
+                        <div class="badge bg-warning text-dark fs-6 mb-1">PARTIAL CREDIT INVOICE</div>
+                    @elseif($dueAmt > 0)
+                        <div class="badge bg-danger fs-6 mb-1">CREDIT / UNPAID INVOICE</div>
+                    @else
+                        <div class="badge bg-primary fs-6 mb-1">PAID INVOICE</div>
+                    @endif
                     <div class="font-monospace fw-bold fs-5 text-dark">{{ $sale->invoice_no }}</div>
                     <div class="text-secondary small">Date: {{ $sale->created_at->format('d-M-Y h:i A') }}</div>
                     <div class="text-secondary small">Cashier: {{ $sale->creator->name ?? 'Staff' }}</div>
@@ -53,7 +63,15 @@
                     <div class="row">
                         <div class="col-sm-6">
                             <span class="text-secondary small">Customer Name:</span>
-                            <div class="fw-semibold">{{ $sale->customer_name ?: 'Walk-in Customer' }}</div>
+                            <div class="fw-semibold">
+                                @if($sale->customer)
+                                    <a href="{{ route('sales.customers.show', $sale->customer) }}" class="text-decoration-none">
+                                        {{ $sale->customer_name ?: $sale->customer->name }} <i class="bi bi-box-arrow-up-right small ms-1 d-print-none"></i>
+                                    </a>
+                                @else
+                                    {{ $sale->customer_name ?: 'Walk-in Customer' }}
+                                @endif
+                            </div>
                         </div>
                         <div class="col-sm-6">
                             <span class="text-secondary small">Phone Number:</span>
@@ -123,6 +141,12 @@
                                         <td class="text-end text-danger fw-semibold">- Rs. {{ number_format($sale->discount, 2) }}</td>
                                     </tr>
                                 @endif
+                                @if((float) $sale->tax_amount > 0)
+                                    <tr>
+                                        <td class="text-secondary">Tax{{ (float) ($sale->tax_percentage ?? 0) > 0 ? ' (' . (float) $sale->tax_percentage . '%)' : '' }}:</td>
+                                        <td class="text-end fw-semibold">+ Rs. {{ number_format($sale->tax_amount, 2) }}</td>
+                                    </tr>
+                                @endif
                                 <tr class="border-top border-bottom">
                                     <td class="fs-6 fw-bold text-dark py-2">Net Total:</td>
                                     <td class="fs-6 fw-bold text-primary text-end py-2">Rs. {{ number_format($sale->total_amount, 2) }}</td>
@@ -135,6 +159,12 @@
                                     <td class="text-secondary small">Paid Amount:</td>
                                     <td class="text-end fw-semibold small">Rs. {{ number_format($sale->paid_amount, 2) }}</td>
                                 </tr>
+                                @if((float) $sale->due_amount > 0)
+                                    <tr>
+                                        <td class="text-danger fw-bold small">Balance Due (Credit):</td>
+                                        <td class="text-end text-danger fw-bold small">Rs. {{ number_format($sale->due_amount, 2) }}</td>
+                                    </tr>
+                                @endif
                                 @if($sale->change_amount > 0)
                                     <tr>
                                         <td class="text-success small">Change Returned:</td>
@@ -183,6 +213,120 @@
                 <div class="text-muted" style="font-size: 11px;">Powered by DenFin ERP</div>
             </div>
         </div>
+
+        @if((float) $sale->due_amount > 0)
+            <div class="card border-warning-subtle shadow-sm mt-3 d-print-none">
+                <div class="card-header bg-warning-subtle py-2">
+                    <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-cash-coin me-2 text-warning"></i>Receive Credit Payment (Remaining Due: Rs. {{ number_format($sale->due_amount, 2) }})</h6>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{{ route('sales.collect-payment', $sale) }}" class="row g-2 align-items-end">
+                        @csrf
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Amount (Rs.) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" max="{{ $sale->due_amount }}" name="amount" class="form-control form-control-sm fw-bold" value="{{ $sale->due_amount }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Payment Method <span class="text-danger">*</span></label>
+                            <select name="payment_method" class="form-select form-select-sm" required>
+                                <option value="cash">Cash</option>
+                                <option value="bank_transfer">Bank Transfer</option>
+                                <option value="card">Card</option>
+                                <option value="cheque">Cheque</option>
+                            </select>
+                        </div>
+                        @if(isset($paymentAccounts) && $paymentAccounts->isNotEmpty())
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Deposit Account</label>
+                                <select name="payment_account_id" class="form-select form-select-sm">
+                                    @foreach($paymentAccounts as $acc)
+                                        <option value="{{ $acc->id }}">{{ $acc->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Ref # / Date</label>
+                            <input type="text" name="reference_no" class="form-control form-control-sm" placeholder="Optional Ref #">
+                        </div>
+                        <div class="col-md-9">
+                            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Notes (optional)">
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                                <i class="bi bi-check2-circle me-1"></i>Record Payment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @if($sale->payments && $sale->payments->isNotEmpty())
+            <div class="card shadow-sm mt-3 d-print-none">
+                <div class="card-header bg-white py-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-1 text-success"></i>Credit Payment Collection History</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light small">
+                            <tr>
+                                <th>Voucher #</th>
+                                <th>Date</th>
+                                <th>Method</th>
+                                <th>Account</th>
+                                <th>Received By</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sale->payments as $pay)
+                                <tr>
+                                    <td class="font-monospace fw-semibold small">{{ $pay->voucher_no }}</td>
+                                    <td class="small">{{ $pay->payment_date?->format('d-M-Y') }}</td>
+                                    <td class="small">{{ ucfirst(str_replace('_', ' ', $pay->payment_method)) }}</td>
+                                    <td class="small">{{ $pay->paymentAccount?->name ?? '-' }}</td>
+                                    <td class="small">{{ $pay->creator?->name ?? '-' }}</td>
+                                    <td class="text-end fw-bold text-success">Rs. {{ number_format($pay->amount, 2) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
+        @if($sale->returns && $sale->returns->isNotEmpty())
+            <div class="card shadow-sm mt-3 d-print-none">
+                <div class="card-header bg-white py-2">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-arrow-return-left me-1 text-danger"></i>Linked Sales Returns</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light small">
+                            <tr>
+                                <th>Return #</th>
+                                <th>Date</th>
+                                <th>Method</th>
+                                <th>Reason</th>
+                                <th class="text-end">Refunded</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sale->returns as $ret)
+                                <tr>
+                                    <td><a href="{{ route('sales.returns.show', $ret) }}" class="font-monospace fw-semibold text-danger text-decoration-none">{{ $ret->return_no }}</a></td>
+                                    <td class="small">{{ $ret->created_at?->format('d-M-Y h:i A') }}</td>
+                                    <td class="small">{{ ucfirst(str_replace('_', ' ', $ret->refund_method)) }}</td>
+                                    <td class="small">{{ $ret->reason }}</td>
+                                    <td class="text-end fw-bold text-danger">Rs. {{ number_format($ret->total_refund, 2) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     </div>
 </div>
 @endsection

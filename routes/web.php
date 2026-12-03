@@ -22,6 +22,9 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::post('/pos/open-counter', [\App\Http\Controllers\Sales\SaleController::class, 'openCounter'])
+        ->name('pos.open-counter')
+        ->middleware('permission:pos.access,lube.pos');
 
     // Modular Sub-Domain Routes
     require __DIR__ . '/sales.php';

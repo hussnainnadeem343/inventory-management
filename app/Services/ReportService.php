@@ -149,10 +149,12 @@ class ReportService
                 COALESCE(SUM(subtotal), 0) as gross_subtotal,
                 COALESCE(SUM(items_discount_total), 0) as items_discount,
                 COALESCE(SUM(discount), 0) as bill_discount,
+                COALESCE(SUM(tax_amount), 0) as total_tax,
+                COALESCE(SUM(due_amount), 0) as total_due,
                 COALESCE(SUM(total_amount), 0) as net_sales,
                 COALESCE(SUM(CASE WHEN LOWER(payment_method) = "cash" THEN total_amount ELSE 0 END), 0) as cash_total,
                 COALESCE(SUM(CASE WHEN LOWER(payment_method) = "card" THEN total_amount ELSE 0 END), 0) as card_total,
-                COALESCE(SUM(CASE WHEN LOWER(payment_method) = "bank" THEN total_amount ELSE 0 END), 0) as bank_total,
+                COALESCE(SUM(CASE WHEN LOWER(payment_method) IN ("bank", "bank_transfer") THEN total_amount ELSE 0 END), 0) as bank_total,
                 COALESCE(SUM(CASE WHEN LOWER(payment_method) = "credit" THEN total_amount ELSE 0 END), 0) as credit_total
             ')
             ->first();
@@ -234,6 +236,8 @@ class ReportService
             'itemsDiscount' => $itemsDiscount,
             'billDiscount' => $billDiscount,
             'totalDiscounts' => $totalDiscounts,
+            'totalTax' => (float) ($salesAgg->total_tax ?? 0),
+            'totalDue' => (float) ($salesAgg->total_due ?? 0),
             'totalRefunds' => $totalRefunds,
             'unitsReturned' => $unitsReturned,
             'netSales' => $netSales,
@@ -428,7 +432,7 @@ class ReportService
                 DB::raw('COUNT(sales.id) as total_invoices'),
                 DB::raw('COALESCE(SUM(CASE WHEN LOWER(sales.payment_method) = "cash" THEN sales.total_amount ELSE 0 END), 0) as cash_total'),
                 DB::raw('COALESCE(SUM(CASE WHEN LOWER(sales.payment_method) = "card" THEN sales.total_amount ELSE 0 END), 0) as card_total'),
-                DB::raw('COALESCE(SUM(CASE WHEN LOWER(sales.payment_method) = "bank" THEN sales.total_amount ELSE 0 END), 0) as bank_total'),
+                DB::raw('COALESCE(SUM(CASE WHEN LOWER(sales.payment_method) IN ("bank", "bank_transfer") THEN sales.total_amount ELSE 0 END), 0) as bank_total'),
                 DB::raw('COALESCE(SUM(CASE WHEN LOWER(sales.payment_method) = "credit" THEN sales.total_amount ELSE 0 END), 0) as credit_total'),
                 DB::raw('COALESCE(SUM(sales.total_amount), 0) as net_sales')
             )
@@ -639,6 +643,8 @@ class ReportService
             'itemsDiscount' => 0.0,
             'billDiscount' => 0.0,
             'totalDiscounts' => 0.0,
+            'totalTax' => 0.0,
+            'totalDue' => 0.0,
             'totalRefunds' => 0.0,
             'unitsReturned' => 0.0,
             'netSales' => 0.0,

@@ -28,6 +28,14 @@
             'can' => $user->isSuperAdmin() || $user->isShopAdmin() || $user->hasPermission('products.view'),
         ],
         [
+            'title' => 'Import Bulk Product',
+            'route' => route('products.import.create'),
+            'icon' => 'bi-file-earmark-spreadsheet',
+            'color' => '#16a34a',
+            'bg' => '#ecfdf5',
+            'can' => $user->isSuperAdmin() || $user->isShopAdmin() || $user->hasPermission('products.import'),
+        ],
+        [
             'title' => 'Stock Overview',
             'route' => route('stock.index'),
             'icon' => 'bi-stack',
